@@ -33,14 +33,18 @@ NAMES = {
     "cover_spalling": "Kabuk beton dökülmesi",
     "exposed_rebar": "Açığa çıkmış donatı",
     "rebar_buckling": "Donatı burkulması",
-    "rebar_fracture": "Donatı kopması"
+    "rebar_fracture": "Donatı kopması",
+    "permanent_axial_shortening": "Kalıcı boy kısalması",
+    "permanent_shear_deformation": "Kalıcı kayma şekil değiştirmesi"
 }
 
 FLOORS = {
     "core_crushing": "D",
     "cover_crushing": "B",
     "cover_spalling": "B",
-    "rebar_fracture": "D"
+    "rebar_fracture": "D",
+    "permanent_axial_shortening": "D",
+    "permanent_shear_deformation": "D"
 }
 
 # Deneysel, doğrulanmamış başlangıç eşiği.
@@ -249,7 +253,7 @@ def show_model3(data, base, key):
     st.image(
         annotated,
         caption="YOLO tarafından tespit edilen bölgeler",
-        use_container_width=True
+        width=320
     )
 
     if detections:
@@ -285,18 +289,14 @@ def show_model3(data, base, key):
         "%50'dir. Bu eşik henüz doğrulanmamıştır."
     )
 
-    available = sorted({
-        d["class"]
-        for d in detections
-        if d["class"] in FLOORS
-    })
+    available = list(FLOORS)
 
     confirmed = st.multiselect(
         "Görsel incelemede doğruladığın "
         "yapısal hasar türleri",
         available,
         format_func=lambda x: NAMES[x],
-        key=key+"_confirmed"
+        key=key+"_confirmed", placeholder="Hasar türü seçin"
     )
 
     floors = [
