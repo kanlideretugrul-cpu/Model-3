@@ -8,8 +8,10 @@ from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_su
 from engine import Engine, MODEL, LABELS, REJECT, pixel_hash, normalize_label, parse_optional_width, norm
 from crack_engine import CrackEngine, reference_scale, auto_grade
 from yolo_engine import show_model3, evaluate_model3
+from building_ui import record_element, show_building
+import project_storage as storage
 
-st.set_page_config(page_title='CE491 DamageAI | Model 3', page_icon='🏗️', layout='wide')
+st.set_page_config(page_title='CE491 DamageAI | Model 4', page_icon='🏗️', layout='wide')
 NAMES={**{c:f'{c} sınıfı' for c in LABELS[:-1]},'O':'O — Hasarsız (görsel tahmin)',REJECT:'Değerlendirilemez'}
 EXT={'.jpg','.jpeg','.png','.bmp','.webp','.tiff','.tif'}
 MAX_BYTES=15*1024*1024
@@ -62,51 +64,22 @@ def evaluate(data,actual,width,name,seen,scale=None,confirmed=False,run_cracks=T
 def result_table(rows):
     if not rows:return
     d=pd.DataFrame(rows)
-    st.subheader('Yeni test sonuçları')
-    st.caption('Sadece aynı fotoğraf listesindeki tahminleri karşılaştır. X: değerlendirilemez. Otomatik genişlik deneyseldir. Tüm metrikler mevcut test örnekleri içindir.')
-    def measures(frame,mode,title):
-        if frame.empty:return
-        y=frame.gercek; p=frame[mode]; labels=[c for c in LABELS if c in set(y)|set(p)]
-        a,b,c,e=st.columns(4)
-        st.markdown('')  # metrics are displayed beneath heading in their own columns
-        a.metric('Accuracy',percent(accuracy_score(y,p)));b.metric('Macro F1',percent(f1_score(y,p,labels=labels,average='macro',zero_division=0)))
-        c.metric('Doğru / toplam',f'{int(y.eq(p).sum())} / {len(frame)}')
-        e.metric('Düşük tahmin (O–D)',int(sum(a in LABELS[:-1] and b in LABELS[:-1] and LABELS.index(b)<LABELS.index(a) for a,b in zip(y,p))))
-        with st.expander(title+' – sınıf bazında performans'):
-            pr,rc,fs,su=precision_recall_fscore_support(y,p,labels=LABELS,zero_division=0)
-            st.dataframe(pd.DataFrame({'Sınıf':LABELS,'Precision':pr,'Recall':rc,'F1':fs,'Adet':su}).round(3),hide_index=True,use_container_width=True)
-            st.caption('Satır gerçek, sütun tahmin')
-            st.dataframe(pd.DataFrame(confusion_matrix(y,p,labels=LABELS),index=LABELS,columns=LABELS),use_container_width=True)
-    for mode,title in [('ham_tahmin','Görsel MRDenseNet'),('uygulama_tahmini','Model 1B — manuel genişlik varsa'),('model2_tahmin','Model 2 — manuel öncelikli, onaylı otomatik aday')]:
-        st.markdown('**'+title+'**');measures(d,mode,title)
-    if 'model3_tahmin' in d:
-        pair=d[d.model3_tahmin.notna()]
-        st.markdown('**Model 2 ve Model 3 karşılaştırması**')
-        st.caption(f'YOLO başarılı çalıştırılan görüntüler: {len(pair)}/{len(d)}')
-        st.caption('Model 3 otomatik aday tahminidir; manuel RBM ve hasar onayı bu teste dahil değildir.')
-        if len(pair):
-            measures(pair,'model2_tahmin','Model 2 — ortak örnekler')
-            measures(pair,'model3_tahmin','Model 3 — otomatik aday')
-        else:
-            st.warning('Geçerli YOLO test sonucu bulunamadı.')
-        st.warning('YOLO eğitim ve doğrulama fotoğraflarını ayrıca dışlayın. Aynı bina/eleman görüntüleri bağımsız kabul edilmemelidir.')
-    auto=d[d.otomatik_tahmin.notna()]
-    if len(auto):
-        st.markdown('**Eşleştirilmiş alt küme — otomatik ölçüm yapılabilen fotoğraflar**')
-        st.caption(f'{len(auto)}/{len(d)} fotoğrafta otomatik aday üretildi ve yapısal çatlak/ölçek onayı var. Bu alt küme tüm veri setini temsil etmeyebilir.')
-        for mode,title in [('ham_tahmin','Sadece fotoğraf'),('uygulama_tahmini','Model 1B'),('otomatik_tahmin','Yalnız otomatik genişlik destekli')]:
-            st.write(title);measures(auto,mode,title)
-        if 'otomatik_aday_mm' in auto:
-            pair=auto.dropna(subset=['catlak_genisligi_mm','otomatik_aday_mm'])
-            if len(pair):
-                err=pair.otomatik_aday_mm-pair.catlak_genisligi_mm
-                st.write(f'Manuel ölçümle karşılaştırılabilen: {len(pair)} | MAE: {abs(err).mean():.3f} mm | RMSE: {np.sqrt((err**2).mean()):.3f} mm')
-    else:st.info('Otomatik genişlikli sınıf karşılaştırması için ölçekli, doğrulanmış beton çatlağı fotoğrafları gerekir.')
-    st.caption('Yöntemler: '+str(d.model2_durum.value_counts().to_dict()))
-    st.write('Veri kökeni:',d.veri_kokeni.value_counts().to_dict())
-    if d.veri_kokeni.nunique()>1:st.warning('Eski test ve yeni fotoğraflar karışık. Ayrı değerlendirin.')
-    show=d.drop(columns='image_hash');st.dataframe(show,hide_index=True,use_container_width=True)
-    st.download_button('Test sonuçlarını indir (CSV)',csv_bytes(show),'CE491_Model3_test.csv','text/csv',key='download_results')
+    structural=d[d.gercek.isin(['O','A','B','C','D'])].copy()
+    valid=structural[structural.model3_tahmin.notna()] if 'model3_tahmin' in structural else structural.iloc[0:0]
+    correct=int(valid.gercek.eq(valid.model3_tahmin).sum()) if len(valid) else 0
+    st.subheader('Model 3A — genel başarı oranı')
+    if len(structural):
+        st.metric('Başarı (%)',f'%{100*correct/len(structural):.2f}')
+        st.caption(f'{correct}/{len(structural)} doğru; YOLO hataları başarısız sayılır. X gerçek etiketleri bu orana dahil değildir.')
+    else:st.info('O/A/B/C/D etiketli test fotoğrafı yok.')
+    st.caption('Bu oturumun test oranıdır. YOLO eğitim geçmişi ve bina bazında bağımsızlık doğrulanmadı; bağımsız saha başarısı değildir.')
+    with st.expander('Ayrıntılı test raporu'):
+        if len(valid):
+            st.write('Başarılı işlem gören örnek sayısı:',len(valid))
+            st.write('Macro F1 (işlenen örnekler):',percent(f1_score(valid.gercek,valid.model3_tahmin,labels=['O','A','B','C','D'],average='macro',zero_division=0)))
+            st.dataframe(pd.DataFrame(confusion_matrix(valid.gercek,valid.model3_tahmin,labels=LABELS),index=LABELS,columns=LABELS))
+        st.dataframe(d.drop(columns='image_hash'),hide_index=True)
+    st.download_button('Test sonuçlarını indir (CSV)',csv_bytes(d),'CE491_Model3_test.csv','text/csv',key='download_results')
 
 
 def yes(v):
@@ -180,19 +153,21 @@ def show_cracks(c):
     else:st.caption('Maksimum maske genişliği deneysel adaydır; sıva çatlağı, birleşimler veya maske hataları sonucu büyütebilir. Fiziksel ölçümle doğrulanmalıdır.')
 
 st.sidebar.title('CE491 DamageAI')
-st.sidebar.caption('Model 3 · MRDenseNet + SDNET + DeepCrack + YOLO11s')
-page=st.sidebar.radio('İşlem seç',['1. Hasar tespiti','2. Model doğruluk analizi'])
+st.sidebar.caption('Model 4 · MRDenseNet + SDNET + DeepCrack + YOLO11s + Kategori 1')
+DEPOT_READY=storage.gate()
+page=st.sidebar.radio('İşlem seç',['1. Eleman hasar sınıfı','2. Doğruluk oranı','3. Bina hasar sınıfı'])
 st.sidebar.divider()
-st.sidebar.caption('MobileNetV2 · ResNet50 · DenseNet201 | SDNET MobileNetV2 | DeepCrack ResNet18 U-Net')
-st.title('Betonarme Eleman Hasar Analizi' if page.startswith('1') else 'Model Performansı ve Doğruluk Testi')
+st.sidebar.caption('MobileNetV2 · ResNet50 · DenseNet201 | SDNET MobileNetV2 | DeepCrack ResNet18 U-Net | YOLO11s')
+st.title({'1':'Eleman hasar sınıfı','2':'Doğruluk oranı','3':'Bina hasar sınıfı'}[page[0]])
 st.caption('CE491 Bitirme Projesi | Araştırma prototipi; resmî hasar veya güvenli kullanım kararı değildir.')
 if page.startswith('1'):
     if st.button('Yeni analiz / temizle'):
         st.session_state['single_id']=st.session_state.get('single_id',0)+1;st.session_state.pop('single_result',None);st.rerun()
     sid=st.session_state.get('single_id',0)
-    img=st.file_uploader('Kolon, kiriş veya perde fotoğrafı',type=['jpg','jpeg','png','webp','bmp','tiff','tif'],key=f'photo_{sid}')
+    source=st.radio('Fotoğraf kaynağı',['Dosya seç','Fotoğraf çek'],horizontal=True,key=f'source_{sid}')
+    img=st.file_uploader('Eleman fotoğrafı',type=['jpg','jpeg','png','webp','bmp','tiff','tif'],key=f'photo_{sid}') if source=='Dosya seç' else st.camera_input('Fotoğraf çek',key=f'camera_{sid}')
     if img:
-        try:read_image(img.getvalue());st.image(ImageOps.exif_transpose(Image.open(io.BytesIO(img.getvalue()))),caption=img.name,width=420)
+        try:read_image(img.getvalue());st.image(ImageOps.exif_transpose(Image.open(io.BytesIO(img.getvalue()))),caption=img.name,width=320)
         except Exception as e:st.error(str(e))
     w=width_widget(f'width_{sid}')
     manual=st.checkbox('Varsa girilen manuel ölçüm deprem kaynaklı taşıyıcı beton çatlağına aittir.',key=f'manual_{sid}')
@@ -219,31 +194,51 @@ if page.startswith('1'):
         if same:
             _,_,base,c,err=result
             if err:st.error('Çatlak modülü çalışmadı; mevcut Model 1B sonucu korunuyor. '+err)
-            a,b=st.columns(2);a.metric('Ham MRDenseNet',NAMES[base['ham_tahmin']]);b.metric('Model 1B',NAMES[base['uygulama_tahmini']])
-            st.caption('Üye oy oranı: '+percent(base['uye_oy_orani'])+' (kalibre edilmiş olasılık değil).')
-            show_cracks(c)
+            with st.expander('MRDenseNet — sınıflandırma detayları'):
+                a,b=st.columns(2);a.metric('Ham MRDenseNet',NAMES[base['ham_tahmin']]);b.metric('Model 1B',NAMES[base['uygulama_tahmini']])
+                st.caption('Üye oy oranı: '+percent(base['uye_oy_orani'])+' (kalibre edilmiş olasılık değil).')
+            with st.expander('SDNET ve DeepCrack — çatlak analizi'):
+                show_cracks(c)
             confirmed=False
             if c and c['otomatik_aday_mm'] is not None:
                 confirmed=st.checkbox('Maskeyi ve ölçeği inceledim; ölçüm taşıyıcı beton çatlağına ait. Deneysel otomatik sınıf kontrolünü göster.',key='auto_'+str(sid)+result[0][:12]+str(settings))
             ag=auto_grade(base['ham_tahmin'],c or {},confirmed)
             final=base['uygulama_tahmini'] if base['catlak_genisligi_mm'] is not None or ag is None else ag
-            a,b=st.columns(2);a.metric('Model 2 — araştırma tahmini',NAMES[final]);b.metric('Otomatik genişlik destekli alternatif',NAMES[ag] if ag else '—')
+            with st.expander('Model 2 — ayrıntılar'):
+                a,b=st.columns(2);a.metric('Model 2 — araştırma tahmini',NAMES[final]);b.metric('Otomatik genişlik destekli alternatif',NAMES[ag] if ag else '—')
             if base['catlak_genisligi_mm'] is not None:st.caption('Manuel ölçüm öncelikli. Otomatik alternatif karşılaştırma içindir.')
             if base['ham_tahmin']==REJECT:st.warning('Değerlendirilemez sonuç korunuyor; mühendis incelemesi gerekli.')
             st.caption('SDNET ve segmentasyon bir hasar derecesi veya sıva/beton ayrımı sağlamaz. Otomatik aday onaylanmadan sınıf değişmez; D sınıfı düşürülmez.')
-            extra=show_model3(img.getvalue(),final,f'yolo_{sid}_'+result[0][:12])
+            headline=st.empty()
+            with st.expander('YOLO hasar analizi ve donatı burkulması',expanded=False):
+                extra=show_model3(img.getvalue(),final,f'yolo_{sid}_'+result[0][:12])
+            grade=extra.get('model3_onayli_tahmin',final)
+            headline.metric('Nihai Model 3A araştırma tahmini',NAMES.get(grade,str(grade)))
+            if extra.get('yolo_hata') or err:st.warning('Bir analiz modülü başarısız; sonuç eksik modüllerle üretildi.')
+            st.caption('Otomatik YOLO adayı detaylarda; doğrulanmamış tespit nihai onaylı tahmini yükseltmez.')
             export={'foto_id':img.name,**base,**{k:v for k,v in (c or {}).items() if not k.startswith('_')},'model2_tahmin':final,'otomatik_tahmin':ag,'catlak_modulu_hata':err}
             export.update(extra)
+            if DEPOT_READY:
+                try:record_element(img.getvalue(),img.name,result[0],export,f'record_{sid}_'+result[0][:12])
+                except Exception as e:st.error(str(e))
             st.download_button('Analizi indir (CSV)',csv_bytes(pd.DataFrame([export])),'CE491_Model3_analiz.csv','text/csv')
         else:st.caption('Girdi değişti; yeni analiz başlat.')
+elif page.startswith('3'):
+    if DEPOT_READY:
+        try:show_building()
+        except Exception as e:st.error(str(e))
+    else:st.info('Bina kayıtları için ortak depo yapılandırması gerekir.')
 else:
-    show_original_reports()
+    st.caption('Başarı oranı Model 3A otomatik adayının O/A/B/C/D test sonuçlarından hesaplanır. Manuel hasar onayı ve RBM bu ölçüme dahil değildir.')
+    with st.expander('Özgün eğitim raporları — farklı görevler'):
+        show_original_reports()
+        st.write('YOLO11s 640 validation: mAP50 %25,70; mAP50–95 %13,70. Bunlar hasar sınıflandırma doğruluğu değildir.')
     st.divider();st.subheader('Yeni doğruluk testi')
     st.caption('Gerçek sınıfı sen belirlersin. Tam piksel kopyaları eğitim/doğrulamadan dışlanır; aynı elemanın farklı fotoğrafları veya veri seti kırpımları otomatik belirlenemez.')
     if st.button('Test listesini sıfırla'):
         st.session_state['tests']=[];st.session_state['test_errors']=[];st.session_state['test_id']=st.session_state.get('test_id',0)+1;st.rerun()
     tid=st.session_state.get('test_id',0);rows=st.session_state.setdefault('tests',[]);errors=st.session_state.setdefault('test_errors',[])
-    run_cracks=st.checkbox('SDNET ve DeepCrack modüllerini de çalıştır',value=True,key=f'run_{tid}')
+    run_cracks=True
     method=st.radio('Test yöntemi',['Tek tek fotoğraf','Toplu fotoğraf + Excel/CSV'],horizontal=True)
     if method=='Tek tek fotoğraf':
         img=st.file_uploader('Test fotoğrafı',type=['jpg','jpeg','png','webp','bmp','tiff'],key=f'test_{tid}')
