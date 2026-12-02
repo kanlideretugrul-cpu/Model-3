@@ -1,0 +1,72 @@
+{
+  "version": "1.2.0",
+  "config": {
+    "seed": 42,
+    "image_size": 224,
+    "batch_size": 16,
+    "device": "auto",
+    "primary_mode": "image_only",
+    "compare_image_only": false,
+    "require_all_grades": true,
+    "allow_missing_width": false,
+    "train_ratio": 0.7,
+    "val_ratio": 0.15,
+    "test_ratio": 0.15,
+    "cv_folds": 3,
+    "feature_counts": [
+      100,
+      200,
+      300,
+      400,
+      500
+    ],
+    "nca_steps": 60,
+    "nca_sample_limit": 256,
+    "nca_lr": 0.05,
+    "nca_regularization": 0.001,
+    "tune_classifiers": true,
+    "train_damage_types": false,
+    "type_labels_complete": false,
+    "min_type_examples": 3,
+    "max_zip_gb": 20.0,
+    "missing_images": "skip"
+  },
+  "versions": {
+    "torch": "2.14.1+cpu",
+    "torchvision": "0.29.1+cpu",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.16.3",
+    "Pillow": "11.3.0",
+    "joblib": "1.6.0",
+    "openpyxl": "3.1.5",
+    "matplotlib": "3.10.0"
+  },
+  "backbone_sha256": {
+    "MobileNetV2": "1ff1c433ed8e577744a5cc6293310f50a0fbabee2821c5f88bd3b38b4fb10ab1",
+    "ResNet50": "82763a7487a6eb048afa5f5e51ba64533b1db3fd63a1314047e5b04981204ebc",
+    "DenseNet201": "d4551d65d855b52f533ae8665fe2c55106bbc384271ec540728856d6c35c6ef0"
+  },
+  "warnings": [
+    "36 tekrarli goruntu kaydi korundu; tum dosyalar islenir ve ayni goruntu ayni bolumde tutulur.",
+    "6 etiketli fotograf bulunamadi; raporlandi ve atlandi. Bu fotograflar analiz edilmedi.",
+    "9 ayni goruntu grubunda farkli sinif etiketleri var. Etiketler degistirilmedi; duplicate_images.csv dosyasini inceleyin.",
+    "Bina kimligi yok: ayni piksellere sahip fotograflar birlikte bolunur. Yeni binalara genelleme kanitlanmis sayilmaz."
+  ],
+  "paper_doi": "10.1016/j.ssci.2026.107236",
+  "exact_paper_reproduction": false,
+  "grade_inputs": [
+    "image"
+  ],
+  "type_input": "image_only",
+  "type_is_input_to_grade": false,
+  "model_selection_data": "validation_only",
+  "cnn_finetuned": false,
+  "confidence_calibrated": false,
+  "variant": "Model1B_SDNETsiz",
+  "optional_width_model": true,
+  "hybrid_selected": "rule_only",
+  "fixed_previous_split": true,
+  "research_only": true
+}

@@ -1,0 +1,14 @@
+{
+  "model": "CE491 Model 3",
+  "base": "Model 2",
+  "detector": "YOLO11s",
+  "imgsz": 640,
+  "device": "cpu",
+  "validation_map50": 0.257,
+  "validation_map50_95": 0.137,
+  "validation_recall": 0.277,
+  "research_only": true,
+  "rbm": "manual_pixel_measurements",
+  "automatic_confidence_threshold": 0.5,
+  "fusion_validated": false
+}

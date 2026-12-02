@@ -1,0 +1,11 @@
+{
+  "selected": "rule_only",
+  "best_learned": "fusion_w3_C0.1",
+  "measured_train": 196,
+  "fixed_previous_split": true,
+  "new_independent_test": false,
+  "cnn_finetuned": false,
+  "image_size": 224,
+  "width_required": false,
+  "missing_width_imputed": false
+}

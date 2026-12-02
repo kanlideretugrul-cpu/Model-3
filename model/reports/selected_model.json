@@ -1,0 +1,13 @@
+{
+  "id": "image_only/vote_top3",
+  "mode": "image_only",
+  "kind": "vote",
+  "members": [
+    "image_only/F3_knn",
+    "image_only/F3_svm",
+    "image_only/F7_svm"
+  ],
+  "accuracy": 0.875,
+  "macro_f1": 0.8755601124022178,
+  "balanced_accuracy": 0.8843097643097643
+}

@@ -1,0 +1,18 @@
+{
+  "dice": 0.8502467068474601,
+  "iou": 0.7395036064790433,
+  "precision": 0.8820371340329077,
+  "recall": 0.8206681439207044,
+  "pixel_accuracy": 0.9874909792998159,
+  "TP": 1758087,
+  "FP": 235125,
+  "FN": 384176,
+  "TN": 47130964,
+  "threshold": 0.8,
+  "test_images": 237,
+  "train_images": 255,
+  "val_images": 45,
+  "split_note": "Official test; exact duplicate check; scene independence unverified",
+  "source_revision": "user_supplied_zip",
+  "research_only": true
+}
