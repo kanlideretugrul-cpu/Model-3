@@ -1,5 +1,4 @@
 """Shared server-side Supabase storage. Never expose keys to clients or logs."""
-import hmac
 import json
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -9,35 +8,28 @@ import streamlit as st
 BUCKET = "ce491-private-v4"
 
 def gate():
+    # The deployment operator must restrict access in Streamlit Cloud.
+    # This flag is a configuration acknowledgement, not authentication.
     try:
-        password = str(st.secrets["team_password"])
         url = str(st.secrets["SUPABASE_URL"]).rstrip("/")
-        key = str(st.secrets["SUPABASE_SERVICE_ROLE_KEY"])
+        key = str(st.secrets.get("SUPABASE_SECRET_KEY","") or st.secrets.get("SUPABASE_SERVICE_ROLE_KEY",""))
         parsed = urlparse(url)
-        if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".supabase.co") or len(password)<16 or not key:
+        if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".supabase.co") or not key:
             raise ValueError("Invalid configuration")
+        if st.secrets.get("CE491_PRIVATE_APP_CONFIRMED",False) is not True:
+            st.warning("Ortak depo kapalı. Streamlit erişimini özel yapın ve Secrets onayını ekleyin.")
+            return False
     except Exception:
-        st.warning("Ortak depo için Streamlit Secrets yapılandırılmalı. Analizler kayıt olmadan kullanılabilir.")
+        st.info("Ortak depo henüz yapılandırılmadı; fotoğraf analizi ve test kullanılabilir.")
         return False
-    if not st.session_state.get("ce491_access"):
-        with st.form("ce491_login"):
-            entered = st.text_input("Ekip erişim parolası",type="password")
-            if st.form_submit_button("Giriş"):
-                if hmac.compare_digest(entered.encode(),password.encode()):
-                    st.session_state["ce491_access"]=True
-                    st.rerun()
-                else:
-                    st.error("Parola yanlış.")
-        st.stop()
-    if st.sidebar.button("Ekip oturumunu kapat"):
-        st.session_state.clear()
-        st.rerun()
     return True
 
 def call(method,path,**kwargs):
     url=str(st.secrets["SUPABASE_URL"]).rstrip("/")
-    key=str(st.secrets["SUPABASE_SERVICE_ROLE_KEY"])
-    headers={"apikey":key,"Authorization":"Bearer "+key,**kwargs.pop("headers",{})}
+    key=str(st.secrets.get("SUPABASE_SECRET_KEY","") or st.secrets.get("SUPABASE_SERVICE_ROLE_KEY",""))
+    headers={"apikey":key,**kwargs.pop("headers",{})}
+    if not key.startswith("sb_secret_"):
+        headers["Authorization"]="Bearer "+key
     try:
         response=requests.request(method,url+path,headers=headers,timeout=45,**kwargs)
     except requests.RequestException:
